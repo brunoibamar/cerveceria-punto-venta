@@ -1,5 +1,21 @@
 # Cambios para las pruebas en Android
 
+## Versión 3.6.8: existencias en cartones en la pantalla de ventas
+
+- La tarjeta del producto y el indicador del ticket muestran cartones completos y piezas sueltas usando las unidades por cartón del producto.
+- Por ejemplo, 1799 piezas de un producto de 12 por cartón aparecen como 149 cartones + 11 pzas; al agregar 12 al ticket quedan 148 cartones + 11 pzas.
+
+## Versión 3.6.7: cajas restantes en el ticket
+
+- El indicador convierte las existencias restantes en cajas según las piezas por cartón del producto; si sobran piezas sueltas, las muestra junto a las cajas completas.
+- Los productos sin piezas por caja configuradas conservan el indicador en piezas para evitar una conversión incorrecta.
+
+## Versión 3.6.6: existencias restantes en el ticket
+
+- Cada producto del ticket muestra las piezas que quedarían al cobrar, junto a los controles de cantidad.
+- Suma las piezas frías y al tiempo del mismo producto y actualiza el indicador al cambiar cantidades o completar cartones.
+- La vista previa no modifica el inventario; el descuento sigue ocurriendo al registrar la venta.
+
 ## Versión 3.6.5: lector de cámara compartido
 
 - Ventas y alta de productos solicitan la misma cámara trasera y resolución preferida de 1920 × 1080; el teléfono puede negociar una resolución menor.

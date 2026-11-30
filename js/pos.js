@@ -1,4 +1,4 @@
-﻿// Lógica del punto de venta (POS)
+// Lógica del punto de venta (POS)
 // Catálogo, carrito, palomita de "Pieza Fría", búsqueda rápida, escáner,
 // modal de cobro multipago (efectivo / tarjeta-transferencia / mixto) y sincronización con la nevera
 
@@ -394,6 +394,14 @@ const POS = {
     return {amount:packOnly?carton:unit||0,label:packOnly?'cartón ('+pack+' piezas)':'pieza',packOnly,pack};
   },
 
+  formatStock(product, units) {
+    const size = Number(product && product.unidadesPorCarton);
+    if (!Number.isInteger(size) || size <= 1) return `${units} pzas`;
+    const cartons = Math.floor(units / size);
+    const loose = units - cartons * size;
+    return `${cartons} ${cartons === 1 ? 'cartón' : 'cartones'}${loose > 0 ? ` + ${loose} pzas` : ''}`;
+  },
+
   renderProductList() {
     const container = document.getElementById('pos-product-list');
     if (!container) return;
@@ -417,7 +425,7 @@ const POS = {
         <div class="product-card" onclick="POS.addToCart('${this.jsArg(product.id)}')">
           <div class="product-name">${this.escapeHtml(product.nombre || '')}${coldBadge}</div>
           <div class="product-price">${this.escapeHtml(currency)}${displayPrice.amount.toFixed(2)}<small class="product-price-unit"> / ${this.escapeHtml(displayPrice.label)}</small></div>
-          <div class="product-stock">Stock: ${stock}${coldStock > 0 ? ` • ❄️ ${coldStock}` : ''}</div>
+          <div class="product-stock">Stock: ${this.escapeHtml(this.formatStock(product, stock))}${coldStock > 0 ? ` • ❄️ ${coldStock}` : ''}</div>
         </div>
       `;
     });
@@ -802,12 +810,23 @@ if (other) {
     if (this.cart.length === 0) {
       html += '<div class="cart-empty">Carrito vacío</div>';
     } else {
+      const products = new Map(Database.getProducts().map(product => [product.id, product]));
+      const quantities = new Map();
+      this.cart.forEach(item => {
+        quantities.set(item.productId, (quantities.get(item.productId) || 0) + (Number(item.quantity) || 0));
+      });
       html += '<div class="cart-items-grid">';
       this.cart.forEach(item => {
         const isCold = this.normalizeColdFlag(item.piezaFria);
         const idArg = this.jsArg(item.productId);
         const coldArg = isCold ? 'true' : 'false';
         const qty = Number(item.quantity) || 0;
+        const product = products.get(item.productId);
+        const remaining = product ? (Number(product.stock) || 0) - quantities.get(item.productId) : null;
+        const boxSize = Number(product && product.unidadesPorCarton);
+        const hasBoxSize = Number.isInteger(boxSize) && boxSize > 1;
+        const remainingLabel = this.formatStock(product, remaining);
+        const remainingHtml = remaining === null ? '' : `<div class="cart-item-stock${remaining <= 0 ? ' is-empty' : ''}" title="Inventario restante al cobrar este ticket${hasBoxSize ? `; ${boxSize} piezas por cartón` : '; configura las piezas por cartón en inventario para ver cartones'}">Quedan: <strong>${this.escapeHtml(remainingLabel)}</strong></div>`;
         const price = Number(item.precio) || 0;
         const lineCharge = isCold ? chargeRate * qty : 0;
 
@@ -870,6 +889,7 @@ if (other) {
                 </div>
               </div>
               <div class="cart-item-price">${this.escapeHtml(currency)}${isFullCarton ? cartonPrice.toFixed(2) : price.toFixed(2)}</div>
+              <div class="cart-item-quantity-row">
               <div class="cart-item-qty">
                 <button type="button" class="btn-qty" onclick="POS.changeQuantity('${idArg}', -1, ${coldArg})">-</button>
                 <input type="number" class="cart-qty-value" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done" autocomplete="off" min="1" step="1" value="${qty}"
@@ -877,6 +897,8 @@ if (other) {
                   onfocus="this.select()" onkeydown="if(event.key==='Enter'){event.preventDefault();POS.setQuantity('${idArg}',this.value,${coldArg});}"
                   onchange="POS.setQuantity('${idArg}', this.value, ${coldArg})" />
                 <button type="button" class="btn-qty" onclick="POS.changeQuantity('${idArg}', 1, ${coldArg})">+</button>
+              </div>
+              ${remainingHtml}
               </div>
               ${Number.isInteger(cartonQty)&&cartonQty>1?`<button type="button" class="btn-carton" onclick="POS.completeCarton('${idArg}', ${coldArg})" title="Completar el siguiente cartón de ${cartonQty} piezas">📦 ${qty%cartonQty===0?'+1 cartón':'Completar cartón'} · ${cartonQty} pzas</button>`:''}
               <div class="cart-item-total">${this.escapeHtml(currency)}${lineTotal.toFixed(2)}</div>

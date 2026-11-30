@@ -644,6 +644,30 @@ PUNTO DE VENTA · LAYOUT DE DOS COLUMNAS (caja registradora)
   white-space: nowrap;
 }
 
+.cart-item-card .cart-item-quantity-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cart-item-card .cart-item-stock {
+  padding: 6px 8px;
+  border: 1px solid rgba(110, 213, 151, 0.4);
+  border-radius: 8px;
+  background: rgba(110, 213, 151, 0.1);
+  color: #a0e6b8;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.cart-item-card .cart-item-stock.is-empty {
+  border-color: #e0a96d;
+  color: #e0a96d;
+  background: rgba(224, 169, 109, 0.1);
+}
+
 .cart-item-card .cart-item-qty {
   display: inline-flex;
   align-items: center;

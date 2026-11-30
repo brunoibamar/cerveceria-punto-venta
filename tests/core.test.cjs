@@ -18,6 +18,40 @@ async function opened() {
 }
 const sale="({items:[{productId:'p1',quantity:2,precio:35}],total:70,paymentBreakdown:{efectivo:70,tarjeta:0,transferencia:0},paymentMethod:'efectivo'})";
 
+test('ticket muestra stock restante combinado y lo actualiza sin descontar inventario',async()=>{
+ const e=await opened();const container={innerHTML:''};e.context.document.getElementById=id=>id==='pos-cart'?container:null;
+ e.run("POS.escapeHtml=value=>String(value??'');POS.renderSummaryTotals=()=>{};POS.cart=[];POS.addToCart('p1',false);POS.setQuantity('p1',5,false)");
+ assert.match(container.innerHTML,/Quedan: <strong>95 pzas<\/strong>/);
+ e.run("POS.changeQuantity('p1',1,false)");
+ assert.match(container.innerHTML,/Quedan: <strong>94 pzas<\/strong>/);
+ e.run("DataStore.setItem('fridgeStock','24');POS.addToCart('p1',true);POS.setQuantity('p1',4,true)");
+ assert.equal((container.innerHTML.match(/Quedan: <strong>90 pzas<\/strong>/g)||[]).length,2);
+ e.run("POS.removeFromCart('p1',true)");
+ assert.match(container.innerHTML,/Quedan: <strong>94 pzas<\/strong>/);
+ e.run("Database.updateProduct('p1',{unidadesPorCarton:12,precioCarton:360});POS.cart[0].unidadesPorCarton=12;POS.cart[0].precioCarton=360;POS.completeCarton('p1',false)");
+ assert.match(container.innerHTML,/Quedan: <strong>7 cartones \+ 4 pzas<\/strong>/);
+ e.run("POS.setQuantity('p1',4,false)");
+ assert.match(container.innerHTML,/Quedan: <strong>8 cartones<\/strong>/);
+ e.run("POS.setQuantity('p1',88,false)");
+ assert.match(container.innerHTML,/Quedan: <strong>1 cartón<\/strong>/);
+ e.run("POS.setQuantity('p1',100,false)");
+ assert.match(container.innerHTML,/cart-item-stock is-empty/);
+ assert.match(container.innerHTML,/Quedan: <strong>0 cartones<\/strong>/);
+ assert.equal(e.run("Database.getProducts().find(p=>p.id==='p1').stock"),100);
+});
+
+test('tarjeta y ticket muestran cartones usando el tamaño del producto sin modificar existencias',async()=>{
+ const e=await opened();const list={innerHTML:''},ticket={innerHTML:''};
+ e.context.document.getElementById=id=>id==='pos-product-list'?list:id==='pos-cart'?ticket:null;
+ e.run("POS.escapeHtml=value=>String(value??'');POS.renderSummaryTotals=()=>{};Database.updateProduct('p1',{stock:1799,unidadesPorCarton:12});POS.getFilteredProducts=()=>Database.getProducts();POS.renderProductList();POS.cart=[{productId:'p1',nombre:'Mega Corona',quantity:12,precio:50}];POS.renderCart()");
+ assert.match(list.innerHTML,/Stock: 149 cartones \+ 11 pzas/);
+ assert.match(ticket.innerHTML,/Quedan: <strong>148 cartones \+ 11 pzas<\/strong>/);
+ assert.equal(e.run("POS.formatStock({unidadesPorCarton:24},48)"),'2 cartones');
+ assert.equal(e.run("POS.formatStock({unidadesPorCarton:12},5)"),'0 cartones + 5 pzas');
+ assert.equal(e.run("POS.formatStock({},5)"),'5 pzas');
+ assert.equal(e.run("Database.getProducts().find(p=>p.id==='p1').stock"),1799);
+});
+
 test('envase faltante aparece con tarifa solo por cartón y cobra el total del renglón frío o al tiempo',async()=>{
  const e=await opened();const container={innerHTML:''};e.context.document.getElementById=id=>id==='pos-cart'?container:null;
  e.run("POS.escapeHtml=value=>String(value??'');POS.renderSummaryTotals=()=>{};POS.renderCartPromos=()=>'';POS.cart=[{productId:'p1',nombre:'Sol',quantity:24,precio:0,unidadesPorCarton:24,precioCarton:360,piezaFria:false,envaseModalidad:'pieza',envaseCargoPieza:0,envaseCargoCarton:10,envaseFaltante:false}];POS.renderCart()");

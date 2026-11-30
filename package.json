@@ -1,6 +1,6 @@
 {
   "name": "cerveceria-pos",
-  "version": "3.6.5",
+  "version": "3.6.8",
   "private": true,
   "scripts": {
     "start": "node serve.cjs",
