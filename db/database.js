@@ -552,7 +552,7 @@ const Database = {
   // ---------- Respaldo y Restauración ----------
   exportBackup() {
     Auth.requireAdmin();
-    return { version: 2, fechaExportacion: new Date().toISOString(), products: this.getProducts(), sales: this.getSales(), cuts: this.getCuts(), promos: this.getPromos(), settings: this.getSettings(), inventoryCycles: this.getInventoryCycles(), mpLink: DataStore.getItem('mp_link') || '', fridgeStock: Number(DataStore.getItem('fridgeStock') ?? 24), paymentAttempts: PaymentVerification.getAll(), users: Auth.users(), pinVaultKey: DataStore.getItem(Auth.VAULT) };
+    return { version: 2, fechaExportacion: new Date().toISOString(), products: this.getProducts(), sales: this.getSales(), cuts: this.getCuts(), promos: this.getPromos(), settings: this.getSettings(), inventoryCycles: this.getInventoryCycles(), mpLink: DataStore.getItem('mp_link') || '', fridgeStock: Number(DataStore.getItem('fridgeStock') ?? 24), paymentAttempts: PaymentVerification.getAll(), users: Auth.users(), pinVaultKey: DataStore.getItem(Auth.VAULT), restock: JSON.parse(DataStore.getItem('cerveceria_restock_v1') || 'null') };
   },
 
   validateBackup(data) {
@@ -596,6 +596,7 @@ const Database = {
     DataStore.atomic(() => {
       this.saveProducts(data.products); this.saveSales(data.sales); this.saveCuts(data.cuts); this.savePromos(data.promos); this.saveSettings(data.settings);
       this.saveInventoryCycles(data.inventoryCycles || []);
+      if (data.restock && typeof data.restock === 'object' && !Array.isArray(data.restock)) DataStore.setItem('cerveceria_restock_v1', JSON.stringify(data.restock));
       if (data.users) { DataStore.setItem(Auth.KEY,JSON.stringify(data.users)); if(data.pinVaultKey) DataStore.setItem(Auth.VAULT,data.pinVaultKey); }
       DataStore.setItem('cerveceria_factory_v1',JSON.stringify({completedAt:new Date().toISOString(),restored:true}));
       DataStore.setItem('mp_link',data.mpLink || '');

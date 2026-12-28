@@ -85,3 +85,6 @@ Al haber una versión nueva descargada se muestra «Nueva versión disponible».
 La cabecera no contiene un botón permanente. Consulta `version.json` directamente en red y muestra una alerta superior únicamente si existe una versión más reciente, sin depender de un worker en espera. Una reinstalación de la misma versión no muestra avisos. Ajustes conserva la búsqueda manual; cuando está al día no ofrece recargar. En la simulación, actualizar reinicia los datos temporales; en operación normal preserva el carrito y la sesión guardados.
 
 Cada publicación debe mantener la misma versión en `package.json`, `version.json`, `services/app-updates.js` y la caché de `sw.js`. El archivo de versión no se incluye en la caché para uso sin conexión.
+# Avisos de resurtido (3.6.9)
+
+Ventas muestra al administrador qué pedir y cuándo se acaba cada producto. En «Qué pedir» se configuran los días de entrega, que pueden cambiar por marca, y las fechas especiales. Para verlo con ventas inventadas, en memoria, abre `http://localhost:4173/?demo=1&resurtido=1`.

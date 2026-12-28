@@ -2,7 +2,7 @@
 // El cierre del turno (y por tanto la salida) se hace unicamente desde "Corte de Caja".
 
 const App = {
-  views: ['pos', 'fridge', 'inventory', 'surtidos', 'reports', 'settings'],
+  views: ['pos', 'fridge', 'inventory', 'surtidos', 'reports', 'settings', 'restock'],
   currentView: null,
   eventsBound: false,
 
@@ -29,6 +29,7 @@ const App = {
           Database.init();
           await Auth.ensureCredentials();
           Demo.init();
+          if (typeof RestockDemo !== 'undefined') RestockDemo.seed();
         } catch (dbErr) {
           this.showStorageRecovery(dbErr);
           return;
@@ -291,7 +292,7 @@ const App = {
       const tabBtns = document.querySelectorAll('.tab-btn');
       tabBtns.forEach(btn => {
         if (!btn) return;
-        const isActive = btn.dataset.view === view;
+        const isActive = btn.dataset.view === (view === 'restock' ? 'pos' : view);
         btn.classList.toggle('active', isActive);
         btn.setAttribute('aria-current', isActive ? 'page' : 'false');
       });
@@ -310,6 +311,7 @@ const App = {
                   <input type="text" id="pos-search-input" placeholder="Buscar por nombre o código de barras..." autocomplete="off" />
                   <button type="button" id="pos-camera-btn" class="btn-camera" title="Escanear código de barras con cámara">📷 <span class="btn-text">Escanear con Cámara</span></button>
                 </div>
+                <div id="restock-alerts" hidden></div>
                 <div id="pos-product-list"></div>
               </div>
               <div class="pos-main">
@@ -373,6 +375,7 @@ const App = {
               console.error('[App] Error inicializando POS:', posErr);
             }
           }
+          if (typeof Restock !== 'undefined') { Restock.start(); Restock.refreshSoon(); }
           break;
         }
 
@@ -412,6 +415,12 @@ const App = {
           } else if (!surtidosContainer) {
             console.error('[App] Contenedor #surtidos-container no existe tras render');
           }
+          break;
+        }
+
+        case 'restock': {
+          main.innerHTML = '<div id="restock-content" class="restock-view"></div>';
+          Restock.render();
           break;
         }
 

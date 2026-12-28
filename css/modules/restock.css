@@ -1,0 +1,63 @@
+/* Avisos de resurtido y pantalla «Qué pedir» */
+.restock-alerts{flex:0 0 auto;border:1px solid var(--border-soft);border-radius:12px;background:var(--bg-card);padding:10px 12px}
+.restock-alerts.is-urgent{border-color:var(--accent)}
+.restock-alerts-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px}
+.restock-alerts-head>span{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+.restock-alerts-head .btn{padding:8px 12px;min-height:40px}
+.restock-alerts ul{list-style:none;margin-top:6px}
+.restock-alerts li{padding:7px 0 7px 10px;border-left:3px solid var(--border);margin-top:6px;font-size:13px;line-height:1.35}
+.restock-alerts li.level-0{border-left-color:#f87171}
+.restock-alerts li.level-1,.restock-alerts li.level-2{border-left-color:var(--accent)}
+.restock-alerts li strong,.restock-alerts li span{display:block}
+.restock-alerts li span{color:var(--text-secondary)}
+.restock-link{background:none;border:0;color:var(--accent);font-size:13px;min-height:40px;padding:4px 6px;cursor:pointer;text-decoration:underline}
+.restock-view{max-width:900px;margin:0 auto;padding:16px 16px 140px}
+.restock-head{display:flex;align-items:flex-start;gap:14px;margin-bottom:14px}
+.restock-head h2{font-size:22px;line-height:1.2}
+.restock-head p,.restock-hint{font-size:13px;color:var(--text-secondary)}
+.restock-head .btn{flex:0 0 auto}
+.restock-note{font-size:13px;padding:10px 12px;border-radius:10px;background:rgba(224,169,109,.12);border:1px solid var(--border-soft);margin:10px 0}
+.restock-list{display:grid;gap:10px}
+.restock-empty{padding:22px;text-align:center}
+.restock-row{display:grid;grid-template-columns:1fr auto 110px;gap:8px 16px;align-items:center;background:var(--bg-card);border:1px solid var(--border-soft);border-radius:12px;padding:12px 14px}
+.restock-row.status-pide-hoy{border-left:4px solid #f87171}
+.restock-row.status-proximo{border-left:4px solid var(--accent)}
+.restock-row h3{font-size:16px;line-height:1.3}
+.restock-row p{font-size:13px;color:var(--text-secondary)}
+.restock-row .restock-when{color:var(--text-primary)}
+.restock-tag{display:inline-block;font-size:11px;font-weight:600;padding:1px 8px;border-radius:99px;background:rgba(224,169,109,.16);color:var(--accent);vertical-align:middle}
+.status-pide-hoy .restock-tag{background:rgba(248,113,113,.16);color:#fca5a5}
+.restock-qty{display:grid;grid-template-columns:44px 64px 44px;gap:4px;text-align:center}
+.restock-qty button{height:44px;border-radius:10px;border:1px solid var(--border);background:#241d17;color:var(--text-primary);font-size:20px;cursor:pointer}
+.restock-qty input{height:44px;width:64px;text-align:center;font-size:17px;font-weight:700;-moz-appearance:textfield;appearance:textfield}
+.restock-view .restock-qty input{padding:0}
+.restock-qty input::-webkit-inner-spin-button{display:none}
+.restock-qty small{grid-column:1/-1;color:var(--text-secondary);font-size:12px}
+.restock-cost{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.restock-row details{grid-column:1/-1;font-size:13px}
+.restock-row summary{color:var(--accent);cursor:pointer;padding:6px 0;width:max-content}
+.restock-view input:not([type=checkbox]),.restock-view select{border-radius:10px;border:1px solid var(--border-soft);background:#1a1613;color:var(--text-primary);padding:8px 10px;font-size:16px;color-scheme:dark}
+.restock-total,.restock-box{margin-top:14px;background:var(--bg-card);border:1px solid var(--border-soft);border-radius:12px;padding:14px}
+.restock-total>div:first-child{display:flex;justify-content:space-between;align-items:baseline}
+.restock-total strong{font-size:22px;color:var(--accent);font-variant-numeric:tabular-nums}
+.restock-budget,.restock-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px;font-size:14px}
+.restock-budget input{width:140px}
+.restock-view .btn:disabled{opacity:.45;cursor:default}
+#rs-message{font-size:13px;margin-top:8px;color:var(--accent);min-height:1.4em}
+.restock-box>summary{cursor:pointer;font-weight:600;min-height:28px}
+.restock-box .restock-list{margin-top:12px}
+.restock-box form{display:grid;gap:12px;margin-top:12px;max-width:460px;font-size:14px}
+.restock-box form label{display:grid;gap:4px;min-width:0}
+.restock-box form{grid-template-columns:minmax(0,1fr)}
+.restock-box form label>input:not([type=checkbox]),.restock-box form select{width:100%;min-width:0}
+.restock-days{display:flex;flex-wrap:wrap;gap:6px}
+.restock-box form .restock-days label{display:flex;align-items:center;gap:6px;border:1px solid var(--border-soft);border-radius:10px;padding:8px 10px;min-height:44px}
+.restock-order{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;font-size:14px}
+.restock-order .btn{flex:0 0 auto}
+.restock-line{font-size:14px;margin-top:8px}
+@media (max-width:640px){
+  .restock-view{padding:12px 12px 140px}
+  .restock-row{grid-template-columns:1fr auto}
+  .restock-info{grid-column:1/-1}
+  .restock-cost{font-size:16px}
+}

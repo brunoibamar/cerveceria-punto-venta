@@ -1,5 +1,11 @@
 # Cambios para las pruebas en Android
 
+## Versión 3.6.9: avisos de resurtido
+
+- Ventas muestra al administrador qué producto pedir, cuántos cartones y qué día se acaba. La pantalla «Qué pedir» permite cambiar cantidades, ajustar al dinero disponible, copiar la lista y anotar pedidos en camino.
+- El cálculo solo lee ventas, productos y surtidos. Guarda únicamente su configuración en la clave `cerveceria_restock_v1`, que también se incluye en el respaldo.
+- No envía pedidos ni cambia existencias: la mercancía recibida se sigue registrando en Surtidos.
+
 ## Versión 3.6.8: existencias en cartones en la pantalla de ventas
 
 - La tarjeta del producto y el indicador del ticket muestran cartones completos y piezas sueltas usando las unidades por cartón del producto.
