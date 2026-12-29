@@ -45,7 +45,7 @@ const RestockCalendar = (() => {
     // Kantar reportó 7.9 litros en diciembre contra 6.1 en un mes normal: cerca de 30 % más.
     add('decembrina', 'Temporada decembrina', make(y, 12, 12), make(y, 12, 30), 25);
     add('navidad', 'Nochebuena', make(y, 12, 23), make(y, 12, 24), 40);
-    add('fin-de-ano', 'Fin de año', make(y, 12, 30), make(y, 12, 31), 50);
+    add('fin-de-ano', 'Fin de año y Año Nuevo', make(y, 12, 30), make(y + 1, 1, 1), 50);
     add('super-bowl', 'Super Bowl', nth(y, 2, 0, 2), nth(y, 2, 0, 2), 15);
     add('candelaria', 'La Candelaria y cambio de mayordomía del Niñopa', make(y, 2, 2), make(y, 2, 2), 15);
     add('puente-febrero', 'Puente de febrero', shift(nth(y, 2, 1, 1), -2), nth(y, 2, 1, 1), 15);
@@ -75,7 +75,7 @@ const RestockCalendar = (() => {
   }
   function between(from, to, zone) {
     const list = [];
-    for (let y = from.getFullYear(); y <= to.getFullYear(); y++) list.push(...year(y, zone));
+    for (let y = from.getFullYear() - 1; y <= to.getFullYear(); y++) list.push(...year(y, zone));
     return [...list, ...paydays(from, to)].filter(e => e.to >= key(from) && e.from <= key(to)).sort((a, b) => a.from.localeCompare(b.from));
   }
   // Multiplicador de una fecha: manda el evento más específico (el más corto); la quincena solo si no hay otro.
@@ -91,5 +91,10 @@ const RestockCalendar = (() => {
     });
     return by;
   }
-  return { between, effects, patron, easter, ZONES: Object.keys(ZONES), DRY };
+  // Una fiesta corta no enseña cómo es un día normal: se aparta del promedio y solo sirve para aprender la fiesta.
+  // Una temporada larga sí se usa, descontando su aumento.
+  function isParty(entry) {
+    return !!entry && !entry.event.quiet && Math.round((RestockForecast.parse(entry.event.to) - RestockForecast.parse(entry.event.from)) / 86400000) < 5;
+  }
+  return { between, effects, isParty, patron, easter, ZONES: Object.keys(ZONES), DRY };
 })();

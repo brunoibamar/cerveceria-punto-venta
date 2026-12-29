@@ -4,7 +4,7 @@
 const Restock = {
   KEY: 'cerveceria_restock_v1',
   DAYS: ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'],
-  DEFAULT_RULE: { days: [], lead: 2, every: 7 },
+  DEFAULT_RULE: { days: [], lead: 1, every: 7 },
   qty: new Map(), budget: '', bound: false, timer: null,
 
   // ---------- Datos propios ----------
@@ -57,7 +57,7 @@ const Restock = {
       const soldOut = F.inferSoldOut({ stock, lines: sold, entries: own, now });
       (state.soldOut[id] || []).forEach(k => soldOut.add(k));
       const plan = F.schedule(state.brands[this.brandKey(product.marca)] || rule, now);
-      const f = F.demand({ data: daily.get(id), now, soldOut, effect: k => effects.get(k)?.mult ?? 1, closed: k => closed.has(k), horizon: plan.horizon });
+      const f = F.demand({ data: daily.get(id), now, soldOut, effect: k => effects.get(k)?.mult ?? 1, closed: k => closed.has(k) || RestockCalendar.isParty(effects.get(k)), horizon: plan.horizon });
       const coming = orders.flatMap(o => o.items).filter(i => String(i.productId) === id && !i.late);
       const pending = coming.reduce((s, i) => s + i.left, 0);
       const minimum = Math.max(0, Number(product.stockMinimo ?? 5) || 0);
@@ -122,7 +122,7 @@ const Restock = {
   riskText(r, now) {
     if (!r.f.enough || r.stock <= 0 || r.status === 'sin-movimiento') return '';
     if (r.risk >= 0.2) return 'Probabilidad de que se acabe antes de que llegue un pedido hecho hoy: ' + this.percent(r.risk) + '.';
-    if (r.boxes && r.riskNext >= 0.05) return 'Si no pides, probabilidad de que se acabe antes de la entrega siguiente: ' + this.percent(r.riskNext) + '.';
+    if (r.boxes && r.riskNext >= 0.05) return 'Si no pides, probabilidad de que se acabe antes de tu siguiente compra: ' + this.percent(r.riskNext) + '.';
     return '';
   },
   range(from, to) { const f = k => { const d = RestockForecast.parse(k); return d.getDate() + ' de ' + d.toLocaleDateString('es-MX', { month: 'long' }); }; return from === to ? f(from) : 'del ' + f(from) + ' al ' + f(to); },
@@ -197,7 +197,7 @@ const Restock = {
     const total = chosen.reduce((s, x) => s + (x.r.boxCost || 0) * x.n, 0), missing = chosen.filter(x => x.r.boxCost === null);
     const budget = Number(this.budget) || 0;
     host.innerHTML = '<div class="restock-head"><button type="button" class="btn secondary" data-rs="back">← Surtidos</button><div><h2>Qué pedir</h2><p>Son sugerencias: tú decides. Aquí no se cambia tu inventario ni tus ventas.</p></div></div>'
-      + (data.configured ? '' : '<p class="restock-note">⚠️ Aún no me dices qué días te entregan. Por ahora supongo que un pedido tarda 2 días y que te surten cada 7. Ponlo abajo, en «Días de entrega».</p>')
+      + (data.configured ? '' : '<p class="restock-note">⚠️ Aún no me dices qué días compras mercancía. Por ahora supongo que compras cada 7 días y que la tienes al día siguiente. Ponlo abajo, en «Días de compra».</p>')
       + this.noticesHtml(data) + this.ordersHtml(data)
       + '<div class="restock-list">' + (top.length ? top.map(r => this.rowHtml(r, data)).join('') : '<p class="restock-empty">✅ No hace falta pedir nada hoy.</p>') + '</div>'
       + '<section class="restock-total"><div><span>Total del pedido</span><strong>' + this.money(total) + '</strong></div>'
@@ -240,8 +240,8 @@ const Restock = {
     const { state } = data, rule = { ...this.DEFAULT_RULE, ...(state.rule || {}) };
     const brands = [...new Set(data.rows.map(r => String(r.product.marca || '').trim()).filter(Boolean))].sort();
     const names = r => (r.days.length ? r.days.map(d => this.DAYS[d]).join(', ') : 'cada ' + r.every + ' días') + '; tarda ' + r.lead + (r.lead === 1 ? ' día' : ' días');
-    return '<details class="restock-box" ' + (data.configured ? '' : 'open') + '><summary>Días de entrega</summary><form id="rs-rule"><label>Días en que te entregan (vacío si no es fijo)</label>' + this.daysHtml('day', rule.days)
-      + '<label>¿Cuántos días tarda en llegar un pedido?<input name="lead" type="number" min="0" max="60" step="1" required value="' + rule.lead + '"></label><label>Si no hay día fijo, ¿cada cuántos días te surten?<input name="every" type="number" min="1" max="90" step="1" required value="' + rule.every + '"></label>'
+    return '<details class="restock-box" ' + (data.configured ? '' : 'open') + '><summary>Días de compra</summary><form id="rs-rule"><label>¿Qué días recibes o traes mercancía? (vacío si no es fijo)</label>' + this.daysHtml('day', rule.days)
+      + '<label>¿Cuántos días pasan entre que la pides y la tienes? (0 si es el mismo día)<input name="lead" type="number" min="0" max="60" step="1" required value="' + rule.lead + '"></label><label>Si no hay día fijo, ¿cada cuántos días compras?<input name="every" type="number" min="1" max="90" step="1" required value="' + rule.every + '"></label>'
       + (brands.length ? '<label>Aplicar a<select name="brand"><option value="">Todas las marcas</option>' + brands.map(b => '<option>' + this.esc(b) + '</option>').join('') + '</select></label>' : '')
       + '<label>Reserva de seguridad<select name="service">' + [[1.28, 'Menor (menos dinero guardado)'], [1.65, 'Normal'], [2.05, 'Mayor (menos riesgo de quedarte sin producto)']].map(([v, t]) => '<option value="' + v + '"' + (v === state.service ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></label><button class="btn" type="submit">Guardar</button></form>'
       + Object.entries(state.brands).map(([k, r]) => '<p class="restock-line">' + this.esc((r.name || k) + ': ' + names(r)) + ' <button type="button" class="restock-link" data-rs="drop-brand" data-key="' + this.esc(k) + '">Quitar</button></p>').join('') + '</details>'
@@ -312,12 +312,12 @@ const Restock = {
   listText(data) { return 'Pedido del ' + data.now.toLocaleDateString('es-MX') + '\n' + this.chosen(data).map(({ r, n }) => '• ' + r.name + ': ' + this.boxes(n, r.box) + (r.box > 1 ? ' de ' + r.box : '')).join('\n'); },
   async copy(say) {
     const text = this.listText(this.analyze());
-    try { await navigator.clipboard.writeText(text); say('Lista copiada. Pégala en el mensaje a tu proveedor.'); }
+    try { await navigator.clipboard.writeText(text); say('Lista copiada. Ya puedes pegarla en un mensaje o en tus notas.'); }
     catch { window.prompt('Copia la lista:', text); }
   },
   placeOrder(again, say) {
     const data = this.analyze(), chosen = this.chosen(data); if (!chosen.length) return;
-    if (!confirm('¿Anotar este pedido como «en camino»?\n\n' + this.listText(data) + '\n\nEl sistema no le manda nada al proveedor.')) return;
+    if (!confirm('¿Anotar este pedido como «en camino»?\n\n' + this.listText(data) + '\n\nEs solo una nota para ti: el sistema no le manda nada a nadie.')) return;
     const state = this.state();
     // Se limpian los pedidos ya recibidos para que la lista no crezca sin fin.
     state.orders = state.orders.filter(o => data.orders.some(x => x.id === o.id));

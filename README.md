@@ -87,4 +87,4 @@ La cabecera no contiene un botón permanente. Consulta `version.json` directamen
 Cada publicación debe mantener la misma versión en `package.json`, `version.json`, `services/app-updates.js` y la caché de `sw.js`. El archivo de versión no se incluye en la caché para uso sin conexión.
 # Sugerencias de compra (3.6.10)
 
-En Surtidos, la campanita «Sugerencias» muestra al administrador qué pedir y cuándo se acaba cada producto. Ahí se configuran los días de entrega, el barrio, las fiestas y la ley seca. Para verlo con ventas inventadas, en memoria, abre `http://localhost:4173/?demo=1&resurtido=1`.
+En Surtidos, la campanita «Sugerencias» muestra al administrador qué pedir y cuándo se acaba cada producto. Ahí se configuran los días de compra, el barrio, las fiestas y la ley seca. Para verlo con ventas inventadas, en memoria, abre `http://localhost:4173/?demo=1&resurtido=1`.

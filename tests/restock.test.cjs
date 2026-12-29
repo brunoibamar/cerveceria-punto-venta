@@ -81,7 +81,7 @@ test('calendario: Pascua, puentes, Xaltocan y año nuevo caen en su fecha', () =
   assert.deepEqual(of('semana-santa'), ['2027-03-25/2027-03-28']);
   assert.deepEqual(of('patronal'), ['2027-01-31/2027-02-10']);
   assert.deepEqual(of('puente-febrero'), ['2027-01-30/2027-02-01']);
-  assert.ok(of('fin-de-ano').includes('2026-12-30/2026-12-31'));
+  assert.ok(of('fin-de-ano').includes('2026-12-30/2027-01-01'));
   assert.equal(C.between(NOW, F.addDays(NOW, 60), '').some(e => e.id === 'patronal'), false);
   assert.ok(C.DRY.every(d => C.ZONES.includes(d.zone) && d.from <= d.to));
 });
@@ -95,6 +95,15 @@ test('aprende de las ventas propias cuánto sube una fiesta y después no infla 
   const effects = C.effects(events, learned), k = d => effects.get(d)?.mult ?? 1;
   const f = F.demand({ data: daily, now, effect: k }); assert.ok(f.base > 22 && f.base < 26, String(f.base));
   assert.equal(C.effects(events, learned, { patrias: 10 }).get('2026-09-15').mult, 1.1);
+});
+test('la venta de Año Nuevo no cambia lo que se espera de un día normal', () => {
+  const now = new Date(2027, 0, 12, 9), lines = Array.from({ length: 40 }, (_, i) => { const d = F.addDays(now, -i - 1); d.setHours(12); return { date: d, qty: F.dateKey(d) === '2027-01-01' ? 240 : 24, ticket: 't' + i }; });
+  for (let n = 0; n < 9; n++) lines.push({ ...lines.find(l => l.qty === 240), qty: 24, ticket: 'extra' + n });
+  const events = C.between(F.addDays(now, -420), F.addDays(now, 60), ''), data = F.series({ lines, now }), { total, closed } = F.closedDays([data]);
+  const effects = C.effects(events, F.learn({ total, closed, events, now }));
+  const f = F.demand({ data, now, effect: k => effects.get(k)?.mult ?? 1, closed: k => closed.has(k) || C.isParty(effects.get(k)) });
+  assert.equal(C.isParty(effects.get('2027-01-01')), true); assert.equal(C.isParty(effects.get('2026-12-20')), false);
+  const friday = f.on(new Date(2027, 0, 15)); assert.ok(friday > 20 && friday < 27, String(friday));
 });
 test('la ley seca no cuenta como falta de demanda ni pide para esos días', () => {
   const dry = new Set(Array.from({ length: 6 }, (_, i) => F.dateKey(at(i + 2)))), lines = steady(56).filter(l => !dry.has(F.dateKey(l.date)));
