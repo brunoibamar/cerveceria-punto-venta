@@ -4,6 +4,7 @@
 
 - Una campanita «Sugerencias» en Surtidos abre la pantalla «Qué pedir». Ventas queda igual que antes.
 - El cálculo prueba cuatro métodos con las ventas pasadas de cada producto y usa el que mejor acierta. Muestra la probabilidad de agotarse y su error promedio.
+- Con más de un año de ventas compara las mismas fechas del año anterior y lo ajusta a lo que el negocio vende hoy. Las fiestas se calculan solas para cualquier año.
 - Cuenta fechas de México y Xochimilco. Sus porcentajes empiezan como estimados y se corrigen con las ventas de la tienda. La ley seca publicada se propone por barrio y solo cuenta si el dueño la confirma.
 - Las fechas de ley seca están en `services/restock-calendar.js` (lista `DRY`) y deben actualizarse cuando la alcaldía publique nuevas.
 - El cálculo solo lee ventas, productos y surtidos. Guarda únicamente su configuración en `cerveceria_restock_v1`, incluida en el respaldo. No envía pedidos ni cambia existencias.

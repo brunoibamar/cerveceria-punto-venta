@@ -105,6 +105,23 @@ test('la venta de Año Nuevo no cambia lo que se espera de un día normal', () =
   assert.equal(C.isParty(effects.get('2027-01-01')), true); assert.equal(C.isParty(effects.get('2026-12-20')), false);
   const friday = f.on(new Date(2027, 0, 15)); assert.ok(friday > 20 && friday < 27, String(friday));
 });
+test('compara con el año pasado y lo ajusta al crecimiento del negocio', () => {
+  const now = new Date(2028, 4, 2, 9), lines = [];
+  // Primer año 10 diarias, segundo año 20 (creció al doble). En mayo se vende 50 % más.
+  for (let i = 1; i <= 500; i++) { const d = F.addDays(now, -i); d.setHours(12); lines.push({ date: d, qty: (i > 365 - 60 ? 10 : 20) * (d.getMonth() === 4 ? 1.5 : 1), ticket: 't' + i }); }
+  const data = F.series({ lines, now }), { total, closed } = F.closedDays([data]);
+  const s = F.season({ total, closed, now, horizon: 9 }); assert.equal(s.years, 1); assert.ok(s.mult > 1.15 && s.mult < 1.27, String(s.mult));
+  const y = F.lastYear({ data, now, horizon: 9 }); assert.equal(y.sold, 135); assert.ok(y.growth > 0.9);
+  // Espera más que el año pasado (15 diarias), porque parte de lo que vende hoy.
+  assert.ok(F.demand({ data, now }).base * s.mult > 22);
+  assert.equal(F.season({ total: new Map(), closed, now }).mult, 1); assert.equal(F.lastYear({ data: F.series({ lines: lines.slice(0, 60), now }), now }), null);
+});
+test('el calendario calcula solo cualquier año', () => {
+  for (const [year, holy, patron] of [[2028, '2028-04-13', '2028-02-20'], [2029, '2029-03-29', '2029-02-04'], [2035, '2035-03-22', '2035-01-28']]) {
+    const list = C.between(new Date(year, 0, 1), new Date(year, 11, 31), 'Barrio Xaltocan'), of = id => list.find(e => e.id === id && e.from.startsWith(String(year)));
+    assert.equal(of('semana-santa').from, holy); assert.equal(of('patronal').from, patron); assert.ok(of('patrias') && of('puente-marzo') && of('padre'));
+  }
+});
 test('la ley seca no cuenta como falta de demanda ni pide para esos días', () => {
   const dry = new Set(Array.from({ length: 6 }, (_, i) => F.dateKey(at(i + 2)))), lines = steady(56).filter(l => !dry.has(F.dateKey(l.date)));
   assert.ok(Math.abs(F.demand({ lines, now: NOW, closed: k => dry.has(k) }).base - 24) < 0.01);

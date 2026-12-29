@@ -46,9 +46,12 @@ const Restock = {
     // Días sin venta posible: ley seca o cierre que anotó el dueño, y días en que la tienda entera no vendió.
     const past = F.closedDays([...daily.values()]), noSale = new Set(), closed = new Set(past.closed);
     state.events.filter(e => e.closed).forEach(e => { for (let d = F.parse(e.from); F.dateKey(d) <= e.to; d = F.addDays(d, 1)) { noSale.add(F.dateKey(d)); closed.add(F.dateKey(d)); } });
-    const events = [...RestockCalendar.between(F.addDays(now, -420), F.addDays(now, 120), state.zone), ...state.events.filter(e => !e.closed).map(e => ({ ...e, percent: Number(e.percent) || 0, owner: true }))];
+    const events = [...RestockCalendar.between(F.addDays(now, -1200), F.addDays(now, 120), state.zone), ...state.events.filter(e => !e.closed).map(e => ({ ...e, percent: Number(e.percent) || 0, owner: true }))];
     const learned = F.learn({ total: past.total, closed, events, now }), effects = RestockCalendar.effects(events, learned, state.own);
-    const boost = date => { const k = F.dateKey(date); return noSale.has(k) ? 0 : effects.get(k)?.mult ?? 1; };
+    const span = F.schedule(rule, now).horizon, special = k => { const x = effects.get(k); return !!x && !x.event.quiet; };
+    const season = F.season({ total: past.total, closed, skip: special, now, horizon: span });
+    // En una fecha especial manda lo aprendido de esa fecha; en días comunes, la temporada.
+    const boost = date => { const k = F.dateKey(date); return noSale.has(k) ? 0 : (effects.get(k)?.mult ?? 1) * (special(k) ? 1 : season.mult); };
     const doubt = date => { const x = effects.get(F.dateKey(date)); return x ? x.doubt / Math.max(0.2, x.mult) : 0; };
     const rows = products.map(product => {
       const id = String(product.id), sold = lines.get(id) || [], own = entries.filter(e => String(e.productId) === id);
@@ -69,6 +72,7 @@ const Restock = {
       const fresh = own.some(e => F.dayDiff(now, e.occurredAt) < 30);
       return {
         id, product, name: [product.nombre, product.presentacion].filter(Boolean).join(' '), stock, box, pending, minimum, f, plan, boxCost, ...s,
+        lastYear: F.lastYear({ data: daily.get(id), now, horizon: plan.horizon }),
         nextComing: coming.map(i => i.arrives).sort()[0] || null,
         dailyGain: f.enough && boxCost !== null ? Math.max(0, price - boxCost) * f.base / box : 0,
         idle: stock > 0 && last !== null && F.dayDiff(now, last) >= 30 && !fresh
@@ -78,7 +82,7 @@ const Restock = {
     const order = { 'pide-hoy': 0, 'sin-datos': 1, proximo: 2, bien: 3, 'sin-movimiento': 4 };
     const place = r => r.status === 'sin-datos' && !r.boxes ? 3 : order[r.status];
     rows.sort((a, b) => place(a) - place(b) || (a.days ?? 999) - (b.days ?? 999) || a.name.localeCompare(b.name));
-    return { rows, orders, state, configured: !!state.rule, now, events, learned, effects, noSale };
+    return { rows, orders, state, configured: !!state.rule, now, events, learned, effects, noSale, season };
   },
 
   // Anota que hoy hubo un producto en cero. Se llama fuera del cobro y como mucho una vez al día por producto.
@@ -126,6 +130,12 @@ const Restock = {
     return '';
   },
   range(from, to) { const f = k => { const d = RestockForecast.parse(k); return d.getDate() + ' de ' + d.toLocaleDateString('es-MX', { month: 'long' }); }; return from === to ? f(from) : 'del ' + f(from) + ' al ' + f(to); },
+  // Una sola línea: qué pasó el año pasado y cómo va el negocio.
+  yearText(r) {
+    const y = r.lastYear; if (!y || !(y.sold > 0)) return '';
+    const g = y.growth === null ? null : Math.round(y.growth * 100);
+    return 'El año pasado, en estos ' + r.plan.horizon + ' días: ' + this.about(y.sold, r.box) + '.' + (g === null || Math.abs(g) < 3 ? '' : ' Hoy vendes ' + Math.abs(g) + ' % ' + (g > 0 ? 'más' : 'menos') + '.');
+  },
   // Fechas especiales que caen dentro de los días que cubre el pedido.
   within(r, data) {
     const F = RestockForecast, names = new Map(); let dry = 0;
@@ -135,6 +145,7 @@ const Restock = {
       else if (x && Math.abs(x.mult - 1) >= 0.03) names.set(x.event.name, (x.mult >= 1 ? '+' : '−') + Math.round(Math.abs(x.mult - 1) * 100) + ' %');
     }
     const list = [...names].map(([n, p]) => n + ' (' + p + ')');
+    if (data.season.years && Math.abs(data.season.mult - 1) >= 0.03) list.push('temporada, según años anteriores (' + (data.season.mult > 1 ? '+' : '−') + Math.round(Math.abs(data.season.mult - 1) * 100) + ' %)');
     return (list.length ? ' Tomé en cuenta: ' + list.join(', ') + '.' : '') + (dry ? ' No conté ' + dry + (dry === 1 ? ' día' : ' días') + ' sin venta.' : '');
   },
   explain(r, data) {
@@ -212,7 +223,7 @@ const Restock = {
 
   rowHtml(r, data) {
     const now = data.now, risk = this.riskText(r, now), n = this.count(r), tag = { 'pide-hoy': 'Pide hoy', proximo: 'Próximo pedido', 'sin-movimiento': 'No pidas más' }[r.status] || (r.status === 'sin-datos' ? (r.boxes ? 'Llegó al mínimo' : 'Pocas ventas') : '');
-    return '<article class="restock-row status-' + r.status + '" data-id="' + this.esc(r.id) + '"><div class="restock-info"><h3>' + this.esc(r.name) + (tag ? ' <span class="restock-tag">' + tag + '</span>' : '') + '</h3><p>Quedan ' + this.esc(this.amount(r.stock, r.box)) + (r.pending ? ' · En camino ' + this.esc(this.amount(r.pending, r.box)) : '') + '</p><p class="restock-when">' + this.esc(this.runsOut(r, now)) + '</p>' + (risk ? '<p>' + this.esc(risk) + '</p>' : '') + '</div>'
+    return '<article class="restock-row status-' + r.status + '" data-id="' + this.esc(r.id) + '"><div class="restock-info"><h3>' + this.esc(r.name) + (tag ? ' <span class="restock-tag">' + tag + '</span>' : '') + '</h3><p>Quedan ' + this.esc(this.amount(r.stock, r.box)) + (r.pending ? ' · En camino ' + this.esc(this.amount(r.pending, r.box)) : '') + '</p><p class="restock-when">' + this.esc(this.runsOut(r, now)) + '</p>' + (risk ? '<p>' + this.esc(risk) + '</p>' : '') + (this.yearText(r) ? '<p>' + this.esc(this.yearText(r)) + '</p>' : '') + '</div>'
       + '<div class="restock-qty"><button type="button" data-rs="less" aria-label="Quitar uno">−</button><input type="number" min="0" step="1" inputmode="numeric" value="' + n + '" aria-label="Cantidad de ' + this.esc(r.name) + '"><button type="button" data-rs="more" aria-label="Agregar uno">+</button><small>' + (r.box > 1 ? 'cartones de ' + r.box : 'piezas') + '</small></div>'
       + '<div class="restock-cost">' + (r.boxCost === null ? 'Sin costo' : this.money(r.boxCost * n)) + '</div>'
       + '<details><summary>¿Por qué?</summary><p>' + this.esc(this.explain(r, data)) + '</p></details></article>';

@@ -49,7 +49,7 @@ const RestockForecast = (() => {
   }
 
   // Venta diaria de UN producto, en piezas y con las ventas fuera de lo común recortadas.
-  function series({ lines, now = new Date(), limit = 420 }) {
+  function series({ lines, now = new Date(), limit = 1200 }) {
     const today = startOf(now), start = today.getTime();
     let soldToday = 0, first = null;
     const past = [];
@@ -116,6 +116,36 @@ const RestockForecast = (() => {
       result.set(id, { mult: (prior * weight + sum(ratios)) / (weight + ratios.length), times: ratios.length });
     });
     return result;
+  }
+  // Temporada: cómo cambió la venta en estas mismas semanas de años anteriores frente a las 4 semanas previas.
+  // Es una proporción, no una cantidad: si el negocio creció o bajó, se aplica sobre lo que vende HOY.
+  function season({ total, closed, skip = () => false, now = new Date(), horizon = 9 }) {
+    const ratios = [];
+    // 364 días = 52 semanas exactas: compara lunes con lunes y sábado con sábado.
+    for (let back = 1; back <= 3; back++) {
+      const base = addDays(now, -364 * back);
+      const level = (from, to) => {
+        const by = Array.from({ length: 7 }, () => []);
+        for (let i = from; i < to; i++) { const d = addDays(base, i), k = dateKey(d), t = total.get(k); if (t && !closed.has(k) && !skip(k)) by[d.getDay()].push(t.qty); }
+        return by.every(x => x.length) ? mean(by.map(mean)) : 0;
+      };
+      const before = level(-28, 0), after = level(-3, horizon + 7);
+      if (before > 0 && after > 0) ratios.push(after / before);
+    }
+    if (!ratios.length) return { mult: 1, years: 0 };
+    // Un solo año puede ser casualidad: pesa la mitad. Con más años pesa más.
+    const mult = (1 + sum(ratios)) / (1 + ratios.length);
+    return { mult: Math.min(1.6, Math.max(0.6, mult)), years: ratios.length };
+  }
+
+  // Lo que se vendió de un producto en las mismas fechas del año pasado y cuánto ha crecido desde entonces.
+  function lastYear({ data, now = new Date(), horizon = 9 }) {
+    const at = new Map(data.days.map(x => [x.key, x.qty]));
+    const range = (from, n) => { let qty = 0; for (let i = 0; i < n; i++) { const v = at.get(dateKey(addDays(from, i))); if (v === undefined) return null; qty += v; } return qty; };
+    const today = startOf(now), same = new Date(today.getFullYear() - 1, today.getMonth(), today.getDate());
+    const sold = range(same, horizon); if (sold === null) return null;
+    const recent = range(addDays(now, -56), 56), old = range(addDays(now, -56 - 364), 56);
+    return { sold, growth: old > 0 && recent !== null ? recent / old - 1 : null };
   }
   function parse(k) { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); }
 
@@ -275,5 +305,5 @@ const RestockForecast = (() => {
     return { boxes: result, left };
   }
 
-  return { linesByProduct, inferSoldOut, series, closedDays, learn, demand, shortage, gammaUpper, parse, arrival, schedule, suggest, fitBudget, dateKey, addDays, dayDiff, startOf };
+  return { linesByProduct, inferSoldOut, series, closedDays, learn, season, lastYear, demand, shortage, gammaUpper, parse, arrival, schedule, suggest, fitBudget, dateKey, addDays, dayDiff, startOf };
 })();
