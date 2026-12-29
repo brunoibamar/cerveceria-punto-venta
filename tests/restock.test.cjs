@@ -3,6 +3,8 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm'); const fs = require('node:fs'); const path = require('node:path');
 const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const F = vm.runInThisContext('(()=>{' + read('services/restock-forecast.js') + ';return RestockForecast})()');
+globalThis.RestockForecast = F;
+const C = vm.runInThisContext('(()=>{' + read('services/restock-calendar.js') + ';return RestockCalendar})()');
 const NOW = new Date(2026, 11, 28, 9, 0, 0); // lunes
 const at = (ago, hour = 12) => { const d = F.addDays(NOW, -ago); d.setHours(hour); return d; };
 const steady = (days, qty = 24, from = 1) => Array.from({ length: days }, (_, i) => ({ date: at(i + from), qty, ticket: 't' + i }));
@@ -74,11 +76,43 @@ test('el dinero alcanza primero para lo urgente y un producto sin costo no se bo
   assert.deepEqual([r.boxes.get('a'), r.boxes.get('b'), r.boxes.get('c'), r.left], [2, 5, 3, 0]);
 });
 
+test('calendario: Pascua, puentes, Xaltocan y año nuevo caen en su fecha', () => {
+  const list = C.between(new Date(2026, 11, 20), new Date(2027, 11, 31), 'Barrio Xaltocan'), of = id => list.filter(e => e.id === id).map(e => e.from + '/' + e.to);
+  assert.deepEqual(of('semana-santa'), ['2027-03-25/2027-03-28']);
+  assert.deepEqual(of('patronal'), ['2027-01-31/2027-02-10']);
+  assert.deepEqual(of('puente-febrero'), ['2027-01-30/2027-02-01']);
+  assert.ok(of('fin-de-ano').includes('2026-12-30/2026-12-31'));
+  assert.equal(C.between(NOW, F.addDays(NOW, 60), '').some(e => e.id === 'patronal'), false);
+  assert.ok(C.DRY.every(d => C.ZONES.includes(d.zone) && d.from <= d.to));
+});
+test('aprende de las ventas propias cuánto sube una fiesta y después no infla los días normales', () => {
+  const now = new Date(2026, 8, 25, 9), lines = Array.from({ length: 400 }, (_, i) => { const d = F.addDays(now, -i - 1); d.setHours(12); return { date: d, qty: 24, ticket: 't' + i }; });
+  lines.forEach(l => { const k = F.dateKey(l.date).slice(5); if (k >= '09-14' && k <= '09-16') l.qty = 60; });
+  const events = C.between(F.addDays(now, -420), F.addDays(now, 60), ''), daily = F.series({ lines, now }), { total, closed } = F.closedDays([daily]);
+  const learned = F.learn({ total, closed, events, now });
+  assert.equal(learned.get('patrias').times, 2); assert.ok(Math.abs(learned.get('patrias').mult - (1.4 + 2.5 * 2) / 3) < 0.05);
+  assert.ok(learned.get('quincena') === undefined || Math.abs(learned.get('quincena').mult - 1) < 0.02);
+  const effects = C.effects(events, learned), k = d => effects.get(d)?.mult ?? 1;
+  const f = F.demand({ data: daily, now, effect: k }); assert.ok(f.base > 22 && f.base < 26, String(f.base));
+  assert.equal(C.effects(events, learned, { patrias: 10 }).get('2026-09-15').mult, 1.1);
+});
+test('la ley seca no cuenta como falta de demanda ni pide para esos días', () => {
+  const dry = new Set(Array.from({ length: 6 }, (_, i) => F.dateKey(at(i + 2)))), lines = steady(56).filter(l => !dry.has(F.dateKey(l.date)));
+  assert.ok(Math.abs(F.demand({ lines, now: NOW, closed: k => dry.has(k) }).base - 24) < 0.01);
+  const f = F.demand({ lines: steady(56), now: NOW }), base = { f, stock: 0, box: 24, plan, now: NOW };
+  assert.equal(F.suggest(base).boxes - F.suggest({ ...base, boost: d => F.dayDiff(d, NOW) >= 3 && F.dayDiff(d, NOW) <= 5 ? 0 : 1 }).boxes, 3);
+});
+test('la probabilidad de agotarse es coherente', () => {
+  assert.equal(F.shortage(100, 20, 0), 1); assert.ok(Math.abs(F.shortage(100, 20, 100) - 0.49) < 0.03);
+  assert.ok(Math.abs(F.shortage(100, 20, F.gammaUpper(100, 20, 1.65)) - 0.05) < 0.002);
+  assert.ok(F.shortage(100, 20, 300) < 0.001);
+});
+
 // ---------- Integración con el almacenamiento de la app ----------
 function app(role = 'admin') {
   const values = new Map(), storage = { getItem: k => values.has(k) ? values.get(k) : null, setItem: (k, v) => values.set(k, String(v)), removeItem: k => values.delete(k) };
   const context = vm.createContext({ crypto: require('node:crypto').webcrypto, TextEncoder, TextDecoder, localStorage: storage, AppStorage: storage, console, setTimeout, clearTimeout, setInterval() {}, URLSearchParams, CustomEvent: class {}, window: { addEventListener() {}, dispatchEvent() {} }, navigator: {}, document: { addEventListener() {}, getElementById: () => null, querySelectorAll: () => [] } });
-  for (const f of ['services/storage.js', 'services/auth.js', 'services/operations.js', 'db/database.js', 'services/salesLog.js', 'services/restock-forecast.js', 'js/restock.js']) vm.runInContext(read(f), context);
+  for (const f of ['services/storage.js', 'services/auth.js', 'services/operations.js', 'db/database.js', 'services/salesLog.js', 'services/restock-forecast.js', 'services/restock-calendar.js', 'js/restock.js']) vm.runInContext(read(f), context);
   const products = [{ id: 'p1', nombre: '<b>Corona</b>', presentacion: 'media', marca: 'Corona', precio: 20, precioCarton: 400, costoCarton: 300, unidadesPorCarton: 24, stock: 48, stockMinimo: 5, activo: true }, { id: 'p2', nombre: 'Agotada', precio: 20, unidadesPorCarton: 12, stock: 0, stockMinimo: 5, activo: true }];
   const now = new Date(), sales = Array.from({ length: 40 }, (_, i) => { const d = F.addDays(now, -i - 1); d.setHours(12); return { id: 's' + i, fecha: d.toISOString(), total: 400, status: 'completada', items: [{ productId: 'p1', quantity: 24, unidadesPorCarton: 24 }] }; });
   const cycles = [{ id: 'c', status: 'open', startDate: '2026-12-01', endDate: '2026-12-08', initialStock: { p1: 10 }, products: {}, entries: [], finalStockDraft: {} }];
@@ -110,9 +144,21 @@ test('un pedido se descuenta al registrarse el surtido y se pregunta si se atras
 test('un producto sin costo se sugiere igual, los nombres se escapan y el empleado no configura', () => {
   const e = app(), row = e.run(`Restock.analyze().rows.find(r=>r.id==='p2')`);
   assert.equal(row.boxCost, null); assert.equal(row.boxes, 1);
-  const html = e.run(`{const r=Restock.analyze();r.rows.map(x=>Restock.rowHtml(x,r.now)).join('')}`);
+  const html = e.run(`{const r=Restock.analyze();r.rows.map(x=>Restock.rowHtml(x,r)).join('')}`);
   assert.ok(html.includes('&lt;b&gt;Corona') && !html.includes('<b>Corona'));
   assert.throws(() => app('employee').run('Restock.save(Restock.state())'), /administrador/);
+});
+test('la ley seca publicada solo se aplica si el dueño la confirma', () => {
+  const e = app(); e.run(`{const s=Restock.state();s.zone='Barrio Xaltocan';Restock.save(s)}`);
+  e.context.day = new Date(2027, 0, 25, 9).getTime();
+  const pend = () => e.run('Restock.dryPending({now:new Date(day),state:Restock.state()}).length');
+  assert.equal(pend(), 2); assert.equal(e.run(`Restock.analyze(new Date(day)).noSale.size`), 0);
+  e.run(`{const s=Restock.state();s.events.push({id:'x',source:'seca-2027-xaltocan-2',closed:true,name:'Ley seca',from:'2027-02-01',to:'2027-02-14'});s.dryNo.push('seca-2027-xaltocan-1');Restock.save(s)}`);
+  assert.equal(pend(), 0); assert.equal(e.run(`Restock.analyze(new Date(day)).noSale.size`), 14);
+});
+test('Ventas no muestra sugerencias: solo hay una campanita en Surtidos', () => {
+  const source = read('js/app.js'), surtidos = source.slice(source.indexOf("case 'surtidos'"), source.indexOf("case 'restock'"));
+  assert.ok(!source.includes('restock-alerts')); assert.ok(surtidos.includes('restock-bell')); assert.equal(source.split('id="restock-bell"').length, 2);
 });
 test('un estado propio dañado no impide abrir ni vender', () => {
   const e = app(); e.run(`DataStore.setItem('cerveceria_restock_v1','{roto')`);
@@ -120,6 +166,6 @@ test('un estado propio dañado no impide abrir ni vender', () => {
 });
 test('calcula rápido con un año de ventas', () => {
   const e = app();
-  e.run(`{const a=[];for(let i=0;i<20000;i++)a.push({id:'v'+i,fecha:new Date(Date.now()-i*1500000).toISOString(),total:1,items:[{productId:'p1',quantity:12}]});DataStore.setItem('cerveceria_sales',JSON.stringify(a))}`);
+  e.run(`{const a=[];for(let i=0;i<20000;i++)a.push({id:'v'+i,status:'completada',fecha:new Date(Date.now()-i*1500000).toISOString(),total:1,items:[{productId:'p1',quantity:12}]});DataStore.setItem('cerveceria_sales',JSON.stringify(a))}`);
   const t = Date.now(); e.run('Restock.alerts()'); const ms = Date.now() - t; assert.ok(ms < 2000, ms + ' ms'); console.log('20 000 ventas: ' + ms + ' ms');
 });
